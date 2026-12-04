@@ -482,7 +482,7 @@ export function TableEX<ItemType extends itemTypeBase, ItemKeyType extends strin
             {rows.map((row, rowi) => <TableRow key={`i${rowi}`} className={mergeClassesEX(props.rowCss)}
                 onClick={(e: React.MouseEvent) => toggleRow(row.item)}
                 onKeyDown={(e: React.KeyboardEvent) => {
-                    if (e.key === " ") {
+                    if (e.key === " " && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
                         stopEvent(e);
                         toggleRow(row.item);
                     }

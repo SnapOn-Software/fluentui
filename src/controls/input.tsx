@@ -1,5 +1,6 @@
 import { GriffelStyle, Input, InputOnChangeData, InputProps, Label, Link, makeStyles, mergeClasses, Textarea, TextareaOnChangeData, TextareaProps } from '@fluentui/react-components';
-import { isFunction, isNotEmptyArray, isNullOrEmptyString, isNullOrNaN, isNullOrUndefined, isNumber, pasteTextAtCursor, stopEvent } from '@kwiz/common';
+import { slot } from '@fluentui/react-utilities';
+import { isFunction, isNotEmptyArray, isNullOrEmptyString, isNullOrNaN, isNullOrUndefined, isNumber, stopEvent } from '@kwiz/common';
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { useEffectOnlyOnMount, useRefWithState } from '../helpers';
 import { useKWIZFluentContext } from '../helpers/context-internal';
@@ -106,20 +107,33 @@ export const TextAreaEx: React.FunctionComponent<React.PropsWithChildren<IPropsT
     const onChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement> | React.KeyboardEvent<HTMLTextAreaElement>, d: TextareaOnChangeData) => {
         props.onValueChange?.(e, { value: d.value, elm: textAreaRef.ref.current });
         recalcHeight();
-    }, [props.onChange]);
+    }, [props.onValueChange, recalcHeight]);
 
     const needOnKeyDown = props.allowTab || isFunction(props.onOK) || isFunction(props.onCancel);
 
     let style: React.CSSProperties = { height: '100%', ...props.style };
 
+    const textarea = slot.resolveShorthand(props.textarea);
+    const tabsterAttribute = textarea?.["data-tabster"] ?? props["data-tabster"];
+    const tabster = props.allowTab && tabsterAttribute ? JSON.parse(tabsterAttribute) : {};
+    const textareaWithTabster = {
+        ...textarea,
+        //in case we in a table cell, tell the table to not steal focus
+        "data-tabster": JSON.stringify({
+            ...tabster,
+            focusable: { ...tabster.focusable, ignoreKeydown: { ...tabster.focusable?.ignoreKeydown, Tab: true } }
+        })
+    };
+
     return (
         <Textarea ref={textAreaRef.set} className={mergeClasses(...css)} {...props} style={style}
+            textarea={props.allowTab ? textareaWithTabster : props.textarea}
             onKeyDown={needOnKeyDown ? (e) => {
                 if (props.allowTab && e.key === "Tab") {
                     stopEvent(e);
-                    const textArea = e.target as HTMLTextAreaElement;
-                    pasteTextAtCursor(textArea, "\t");
-                    onChange(e, { value: textArea.value });
+                    const textArea = e.currentTarget;
+                    textArea.setRangeText("\t", textArea.selectionStart, textArea.selectionEnd, "end");
+                    textArea.dispatchEvent(new Event("input", { bubbles: true }));
                     return;
                 }
                 if (e.key === "Enter") props.onOK?.();
